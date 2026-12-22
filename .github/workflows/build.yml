@@ -1,6 +1,9 @@
 name: Build iPad and iPhone app
 
 on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/build.yml, "scripts/*.sh", "!scripts/mac.sh", "patches/**", versions.env]
   workflow_dispatch:
     inputs:
       cpu:
@@ -26,16 +29,18 @@ permissions:
   actions: write # lets a build that ran out of time start its next round
 
 concurrency:
-  group: build-${{ inputs.cpu }}-${{ inputs.thinlto }}
+  group: build-${{ inputs.cpu || 'apple-m1' }}-${{ inputs.thinlto || false }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 355
     env:
-      CPU: ${{ inputs.cpu }}
+      # A push carries no inputs, so the defaults are repeated here.
+      CPU: ${{ inputs.cpu || 'apple-m1' }}
       THINLTO: ${{ inputs.thinlto && '1' || '0' }}
-      NAME: blender-mobile-${{ inputs.cpu }}${{ inputs.thinlto && '-lto' || '' }}
+      NAME: blender-mobile-${{ inputs.cpu || 'apple-m1' }}${{ inputs.thinlto && '-lto' || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -89,7 +94,7 @@ jobs:
         if: always() && steps.compile.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
-          name: log-round-${{ inputs.round }}
+          name: log-round-${{ inputs.round || '1' }}
           path: work/xcodebuild.log
           if-no-files-found: ignore
 
@@ -109,18 +114,18 @@ jobs:
 
       # Only in public repositories, where macOS minutes are free, and at most four rounds.
       - name: Continue in another round
-        if: steps.compile.outputs.more == 'true' && !github.event.repository.private && fromJSON(inputs.round) < 4
+        if: steps.compile.outputs.more == 'true' && !github.event.repository.private && fromJSON(inputs.round || '1') < 4
         env:
           GH_TOKEN: ${{ github.token }}
-          ROUND: ${{ inputs.round }}
-          LTO: ${{ inputs.thinlto }}
-          RUNNER_LABEL: ${{ inputs.runner }}
+          ROUND: ${{ inputs.round || '1' }}
+          LTO: ${{ inputs.thinlto || false }}
+          RUNNER_LABEL: ${{ inputs.runner || 'xcode-27' }}
         run: |
           gh workflow run build.yml --ref "$GITHUB_REF_NAME" \
             -f cpu="$CPU" -f thinlto="$LTO" -f runner="$RUNNER_LABEL" -f round="$((ROUND + 1))"
 
       - name: Say that another round is needed
-        if: steps.compile.outputs.more == 'true' && (github.event.repository.private || fromJSON(inputs.round) >= 4)
+        if: steps.compile.outputs.more == 'true' && (github.event.repository.private || fromJSON(inputs.round || '1') >= 4)
         run: |
           echo "::error::Out of time. Run the workflow again with the same settings to carry on from the cache."
           exit 1
