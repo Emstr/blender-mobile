@@ -3,7 +3,7 @@ name: Build iPad and iPhone app
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/build.yml, "scripts/*.sh", "!scripts/mac.sh", "patches/**", versions.env]
+    paths: [".github/workflows/*.yml", "scripts/*.sh", "!scripts/mac.sh", "patches/**", versions.env]
   workflow_dispatch:
     inputs:
       cpu:
