@@ -53,6 +53,7 @@ xcodebuild -project "$BUILD/Blender.xcodeproj" -target install \
   "${SIGN[@]}" \
   COMPILER_INDEX_STORE_ENABLE=NO CLANG_ENABLE_EXPLICIT_MODULES=NO \
   GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
+  -PBXBuildsContinueAfterErrors=YES \
   build >"$LOG" 2>&1 &
 pid=$!
 

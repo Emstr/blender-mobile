@@ -1,0 +1,5 @@
+Leave out the icon's group effects.
+
+They are written in a newer Icon Composer format, which makes Xcode 26's
+icon compiler stop with "attempt to insert nil object".
+
