@@ -21,20 +21,12 @@ jobs:
           echo "$IOS_LIBS_SHA256  libs.tar.xz" | sha256sum -c -
           mkdir lib && tar -xJf libs.tar.xz -C lib
           sudo apt-get install -y -qq llvm >/dev/null 2>&1
-      - name: Where the CSSC and SME instructions are
+      - name: OpenImageIO
         run: |
-          cd lib/ios_arm64/ffmpeg/lib
-          for a in libavcodec.a libavutil.a; do
-            llvm-objdump -d --mattr=+all --no-show-raw-insn "$a" | awk -v a="$a" '
-              /file format/{o=$1} /^[0-9a-f]+ <.*>:$/{f=$2}
-              /^ *[0-9a-f]+:[ \t]+((smin|smax|umin|umax|abs|cnt|ctz)[ \t]+[wx][0-9]|smstart|smstop)/{print a, o, f, $0}'
-          done
-      - name: Other instructions M1 lacks (I8MM, BF16, SVE), by library and function
-        run: |
-          cd lib/ios_arm64
-          find . \( -name '*.dylib' -o -name '*.a' -o -name '*.so' \) -type f | xargs -P4 -I{} sh -c '
-            llvm-objdump -d --mattr=+all --no-show-raw-insn "$1" 2>/dev/null | awk -v l="$1" "
-              /^[0-9a-f]+ <.*>:\$/{f=\$2}
-              /^ *[0-9a-f]+:[ \t]+(usdot|sudot|smmla|ummla|usmmla|bfdot|bfmmla|bfcvt|rdvl|ptrue|whilel)/{n[f]++}
-              END{for(k in n) print l, k, n[k]}"' _ {} | sort > /tmp/o
-          wc -l < /tmp/o; cut -d' ' -f1 /tmp/o | sort | uniq -c; head -40 /tmp/o
+          cd lib/ios_arm64/openimageio/lib
+          llvm-objdump -d --mattr=+all --no-show-raw-insn libOpenImageIO.dylib | awk '
+            /^[0-9a-f]+ <.*>:$/{f=$2}
+            /^ *[0-9a-f]+:[ \t]+(usdot|sudot|smmla|ummla|usmmla|bfdot|bfmmla|bfcvt|rdvl|ptrue|whilel)/{n[f" "$2]++}
+            END{for(k in n) print k, n[k]}' | sort
+          echo "--- runtime chip checks it refers to"
+          strings -a libOpenImageIO.dylib | grep -iE "hw\.optional|FEAT_|i8mm|cpu_feature" | sort -u | head -20
