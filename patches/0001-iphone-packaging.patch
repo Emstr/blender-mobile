@@ -1,0 +1,32 @@
+diff --git a/release/ios/tools/package_testflight.py b/release/ios/tools/package_testflight.py
+index a0d6ba1..f0af44b 100644
+--- a/release/ios/tools/package_testflight.py
++++ b/release/ios/tools/package_testflight.py
+@@ -108,6 +108,7 @@ def main():
+     ap.add_argument("--build", required=True)
+     ap.add_argument("--sign", default="Apple Development")
+     ap.add_argument("--team", default="")
++    ap.add_argument("--iphone", action="store_true", help="let the app install on iPhones too")
+     a = ap.parse_args()
+ 
+     src = Path(a.app).resolve()
+@@ -242,7 +243,7 @@ def main():
+         info = plistlib.load(f)
+     info["CFBundleIdentifier"] = a.bundle_id
+     info["CFBundleVersion"] = a.build
+-    info["UIDeviceFamily"] = [2]
++    info["UIDeviceFamily"] = [1, 2] if a.iphone else [2]
+     # The build is tuned for apple-m1: iPads without an M1-class chip crash at once. Apple's
+     # "performance gaming tier" limits installs to M1-or-newer iPads (and the A17 Pro iPad mini).
+     info["UIRequiredDeviceCapabilities"] = ["arm64", "iphone-performance-gaming-tier"]
+@@ -255,6 +256,10 @@ def main():
+     info["UISupportedInterfaceOrientations~ipad"] = [
+         "UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown",
+         "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
++    if a.iphone:
++        # Landscape only: Blender's editors have no usable portrait layout at phone width.
++        info["UISupportedInterfaceOrientations~iphone"] = [
++            "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+     with open(ip, "wb") as f:
+         plistlib.dump(info, f)
+ 

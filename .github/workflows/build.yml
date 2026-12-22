@@ -1,0 +1,126 @@
+name: Build iPad and iPhone app
+
+on:
+  workflow_dispatch:
+    inputs:
+      cpu:
+        description: Oldest chip the app must run on. Newer is faster but crashes on older devices.
+        type: choice
+        default: apple-m1
+        options: [apple-m1, apple-m2, apple-m3, apple-m4, apple-m5]
+      thinlto:
+        description: Whole-program optimisation (faster app, slower and heavier build)
+        type: boolean
+        default: false
+      runner:
+        description: GitHub runner label
+        type: string
+        default: xcode-27
+      round:
+        description: Set by the workflow when it continues a long build
+        type: string
+        default: "1"
+
+permissions:
+  contents: read
+  actions: write # lets a build that ran out of time start its next round
+
+concurrency:
+  group: build-${{ inputs.cpu }}-${{ inputs.thinlto }}
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 355
+    env:
+      CPU: ${{ inputs.cpu }}
+      THINLTO: ${{ inputs.thinlto && '1' || '0' }}
+      NAME: blender-mobile-${{ inputs.cpu }}${{ inputs.thinlto && '-lto' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Machine
+        run: |
+          xcodebuild -version
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          df -h /
+
+      - name: Free disk space
+        run: |
+          xcrun simctl delete all || true
+          sudo rm -rf ~/Library/Android /usr/local/share/dotnet ~/.dotnet ~/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - name: Tools
+        run: |
+          brew list ccache >/dev/null 2>&1 || brew install ccache
+          brew list git-lfs >/dev/null 2>&1 || brew install git-lfs
+          cmake --version
+
+      - name: Source and libraries
+        run: scripts/fetch.sh
+
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: ccache-${{ env.NAME }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-${{ env.NAME }}-
+
+      - name: Compile
+        id: compile
+        env:
+          BUILD_MINUTES: "285"
+          USE_CCACHE: "1"
+        run: |
+          rc=0
+          scripts/build.sh || rc=$?
+          if [ "$rc" = 75 ]; then echo "more=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          exit "$rc"
+
+      - name: Save compiler cache
+        if: always() && steps.compile.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: ccache-${{ env.NAME }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Build log
+        if: always() && steps.compile.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-round-${{ inputs.round }}
+          path: work/xcodebuild.log
+          if-no-files-found: ignore
+
+      - name: Package
+        if: steps.compile.outputs.more != 'true'
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: scripts/package.sh
+
+      - name: Upload app
+        if: steps.compile.outputs.more != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: work/out/
+          if-no-files-found: error
+
+      # Only in public repositories, where macOS minutes are free, and at most four rounds.
+      - name: Continue in another round
+        if: steps.compile.outputs.more == 'true' && !github.event.repository.private && fromJSON(inputs.round) < 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROUND: ${{ inputs.round }}
+          LTO: ${{ inputs.thinlto }}
+          RUNNER_LABEL: ${{ inputs.runner }}
+        run: |
+          gh workflow run build.yml --ref "$GITHUB_REF_NAME" \
+            -f cpu="$CPU" -f thinlto="$LTO" -f runner="$RUNNER_LABEL" -f round="$((ROUND + 1))"
+
+      - name: Say that another round is needed
+        if: steps.compile.outputs.more == 'true' && (github.event.repository.private || fromJSON(inputs.round) >= 4)
+        run: |
+          echo "::error::Out of time. Run the workflow again with the same settings to carry on from the cache."
+          exit 1
