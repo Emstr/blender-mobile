@@ -15,7 +15,7 @@ jobs:
       - name: Get both apps
         run: |
           mkdir ours port
-          gh run download 51193222904 -R "$GITHUB_REPOSITORY" -n blender-mobile-apple-m1 -D dl &
+          gh run download 51196936190 -R "$GITHUB_REPOSITORY" -n blender-mobile-apple-m1 -D dl &
           curl -fsSL --retry 4 -o port.ipa https://github.com/arshlevon/-S-/releases/download/beta-1.05/S-beta-1.05.ipa &
           (sudo apt-get install -y -qq llvm >/dev/null 2>&1) &
           wait

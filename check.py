@@ -14,6 +14,9 @@ o, p = set(A["ours"][1]), set(A["port"][1])
 for name, s in (("only in the port's release", p - o), ("only in ours", o - p)):
     s = sorted(f for f in s if "__pycache__" not in f and "_CodeSignature" not in f)
     print(f"== {name}: {len(s)}"); print("\n".join("   " + f for f in s[:40]))
+for k, (app, files, info) in A.items():
+    c = [f for f in files if f.endswith(".pyc")]; heads = {open(os.path.join(app, f), "rb").read(8).hex() for f in c}
+    print(f"== {k}: {len(c)} compiled Python files, headers {heads}")
 big = [(f, A["ours"][1][f], A["port"][1][f]) for f in o & p if abs(A["ours"][1][f] - A["port"][1][f]) > 200000]
 print("== size differs by over 200 KB"); [print("  ", *b) for b in sorted(big)[:30]]
 for k, (app, files, info) in A.items():
