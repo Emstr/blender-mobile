@@ -3,3 +3,27 @@ Leave out the icon's group effects.
 They are written in a newer Icon Composer format, which makes Xcode 26's
 icon compiler stop with "attempt to insert nil object".
 
+diff --git a/release/ios/SHARiT.icon/icon.json b/release/ios/SHARiT.icon/icon.json
+index 40acd77..53bc43c 100644
+--- a/release/ios/SHARiT.icon/icon.json
++++ b/release/ios/SHARiT.icon/icon.json
+@@ -72,18 +72,7 @@
+             ]
+           }
+         }
+-      ],
+-      "lighting": "combined",
+-      "specular": "inside",
+-      "blur-material": 0.3,
+-      "shadow": {
+-        "kind": "layer-color",
+-        "opacity": 0.9
+-      },
+-      "translucency": {
+-        "enabled": true,
+-        "value": 0.25
+-      }
++      ]
+     }
+   ],
+   "supported-platforms": {
