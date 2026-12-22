@@ -6,24 +6,20 @@ permissions:
   contents: read
   actions: read
 jobs:
-  log:
+  app:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Full log
-        run: |
-          gh run download 51173107277 -R "$GITHUB_REPOSITORY" -n log-round-1
-          grep -n "actool" xcodebuild.log | cut -c1-1500 | head -5
-          n=$(grep -n "Exception while running actool" xcodebuild.log | head -1 | cut -d: -f1)
-          sed -n "$((n-12)),$((n+30))p" xcodebuild.log | cut -c1-300
-          echo "--- after"
-          grep -nE "^(Ld|CpResource|CompileStoryboard|Libtool|SwiftCompile|CodeSign)" xcodebuild.log | tail -5 | cut -c1-250
-          grep -cE "warning:" xcodebuild.log
-  icon:
-    runs-on: macos-26
-    timeout-minutes: 25
-    steps:
       - uses: actions/checkout@v4
-      - name: Icon
-        run: probe/icon.sh
+      - name: Get both apps
+        run: |
+          mkdir ours port
+          gh run download 51193222904 -R "$GITHUB_REPOSITORY" -n blender-mobile-apple-m1 -D dl &
+          curl -fsSL --retry 4 -o port.ipa https://github.com/arshlevon/-S-/releases/download/beta-1.05/S-beta-1.05.ipa &
+          (sudo apt-get install -y -qq llvm >/dev/null 2>&1) &
+          wait
+          (cd dl && sha256sum -c ./*.sha256)
+          unzip -q dl/*.ipa -d ours; unzip -q port.ipa -d port
+      - name: Check
+        run: python3 check.py
