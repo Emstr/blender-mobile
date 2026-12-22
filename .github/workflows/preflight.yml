@@ -21,12 +21,16 @@ jobs:
           echo "$IOS_LIBS_SHA256  libs.tar.xz" | sha256sum -c -
           mkdir lib && tar -xJf libs.tar.xz -C lib
           sudo apt-get install -y -qq llvm >/dev/null 2>&1
-      - name: OpenImageIO
+      - name: Paths from another computer
         run: |
-          cd lib/ios_arm64/openimageio/lib
-          llvm-objdump -d --mattr=+all --no-show-raw-insn libOpenImageIO.dylib | awk '
-            /^[0-9a-f]+ <.*>:$/{f=$2}
-            /^ *[0-9a-f]+:[ \t]+(usdot|sudot|smmla|ummla|usmmla|bfdot|bfmmla|bfcvt|rdvl|ptrue|whilel)/{n[f" "$2]++}
-            END{for(k in n) print k, n[k]}' | sort
-          echo "--- runtime chip checks it refers to"
-          strings -a libOpenImageIO.dylib | grep -iE "hw\.optional|FEAT_|i8mm|cpu_feature" | sort -u | head -20
+          cd lib/ios_arm64
+          echo "--- distinct paths in text files"
+          grep -rhoIE '/Users/[A-Za-z0-9_./+-]+' . | sort | uniq -c | sort -rn > /tmp/p; wc -l < /tmp/p; head -120 /tmp/p
+          echo "--- files that hold them"
+          grep -rlIE '/Users/' . | sed -E 's/.*(\.[a-z0-9]+)$/\1/' | sort | uniq -c
+          grep -rlIE '/Users/' . --include='*.cmake'
+          echo "--- would they exist here"
+          grep -rhoIE '/Users/[A-Za-z0-9_./+-]+' . --include='*.cmake' | sort -u | while read -r p; do
+            q=${p#/Users/arshlevon/Developer/build_ios_5.3/deps_arm64/Release/}
+            if [ -e "$q" ]; then echo "yes  $q"; else echo "NO   $p"; fi
+          done
