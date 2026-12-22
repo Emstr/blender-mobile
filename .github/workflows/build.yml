@@ -18,7 +18,7 @@ on:
       runner:
         description: GitHub runner label
         type: string
-        default: xcode-27
+        default: macos-26
       round:
         description: Set by the workflow when it continues a long build
         type: string
@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'xcode-27' }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 355
     env:
       # A push carries no inputs, so the defaults are repeated here.
@@ -53,6 +53,10 @@ jobs:
       - name: Free disk space
         run: |
           xcrun simctl delete all || true
+          keep=$(cd "$(xcode-select -p)/../.." && pwd -P)
+          for x in /Applications/Xcode*.app; do
+            if [ ! -L "$x" ] && [ "$x" != "$keep" ]; then echo "removing $x"; sudo rm -rf "$x"; fi
+          done
           sudo rm -rf ~/Library/Android /usr/local/share/dotnet ~/.dotnet ~/hostedtoolcache/CodeQL || true
           df -h /
 
@@ -119,7 +123,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ROUND: ${{ inputs.round || '1' }}
           LTO: ${{ inputs.thinlto || false }}
-          RUNNER_LABEL: ${{ inputs.runner || 'xcode-27' }}
+          RUNNER_LABEL: ${{ inputs.runner || 'macos-26' }}
         run: |
           gh workflow run build.yml --ref "$GITHUB_REF_NAME" \
             -f cpu="$CPU" -f thinlto="$LTO" -f runner="$RUNNER_LABEL" -f round="$((ROUND + 1))"
