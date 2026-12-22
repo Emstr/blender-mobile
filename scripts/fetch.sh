@@ -35,6 +35,14 @@ if [[ ! -d lib/ios_arm64 ]]; then
   rm "$WORK/libs.tar.xz"
 fi
 [[ -d lib/ios_arm64 ]] || { echo "the iOS library archive did not hold ios_arm64/" >&2; exit 1; }
+# Two of the libraries' CMake files name folders on the computer that built them.
+OLD=/Users/arshlevon/Developer/build_ios_5.3/deps_arm64/Release
+{ grep -rlF "$OLD" lib/ios_arm64 --include='*.cmake' || true; } | while IFS= read -r f; do
+  OLD=$OLD NEW=$SRC/lib/ios_arm64 perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/g' "$f"
+done
+if grep -rn "/Users/arshlevon" lib/ios_arm64 --include='*.cmake'; then
+  echo "the library files above still name another computer" >&2; exit 1
+fi
 
 echo "==> Patches"
 for p in "$ROOT"/patches/*.patch; do

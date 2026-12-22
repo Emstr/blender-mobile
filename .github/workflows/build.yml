@@ -50,16 +50,6 @@ jobs:
           sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
           df -h /
 
-      - name: Free disk space
-        run: |
-          xcrun simctl delete all || true
-          keep=$(cd "$(xcode-select -p)/../.." && pwd -P)
-          for x in /Applications/Xcode*.app; do
-            if [ ! -L "$x" ] && [ "$x" != "$keep" ]; then echo "removing $x"; sudo rm -rf "$x"; fi
-          done
-          sudo rm -rf ~/Library/Android /usr/local/share/dotnet ~/.dotnet ~/hostedtoolcache/CodeQL || true
-          df -h /
-
       - name: Tools
         run: |
           brew list ccache >/dev/null 2>&1 || brew install ccache
