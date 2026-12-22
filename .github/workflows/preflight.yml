@@ -1,0 +1,44 @@
+name: Preflight on Linux
+
+# Tests every step that does not need a Mac: downloads, checksums, patches and library contents.
+on:
+  push:
+    branches: [preflight]
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Source and libraries
+        run: time scripts/fetch.sh
+      - name: Running it again changes nothing
+        run: scripts/fetch.sh
+      - name: Sizes
+        run: |
+          df -h /
+          du -sh work/src work/src/.git work/src/lib/*
+          ls work/src/lib/macos_arm64 work/src/lib/ios_arm64
+      - name: Library checks
+        run: |
+          sudo apt-get install -y -qq llvm >/dev/null
+          cd work/src/lib
+          echo "--- pointers left in the macOS libraries"
+          grep -rlI "^version https://git-lfs.github.com/spec" macos_arm64 | head || true
+          echo "--- iOS libraries: platform and minimum version"
+          find ios_arm64 -name '*.dylib' -type f | while read -r f; do
+            llvm-objdump --macho --private-headers "$f" 2>/dev/null | awk '/LC_BUILD_VERSION/{b=1} b&&/platform/{p=$2} b&&/minos/{print p, $2; exit}'
+          done | sort | uniq -c
+          echo "--- instructions M1 lacks (CSSC, SME) in the iOS libraries"
+          find ios_arm64 \( -name '*.dylib' -o -name '*.a' -o -name '*.so' \) -type f | while read -r f; do
+            n=$(llvm-objdump -d --mattr=+all --no-show-raw-insn "$f" 2>/dev/null | grep -cE '^\s*[0-9a-f]+:\s+((smin|smax|umin|umax|abs|cnt|ctz)\s+[wx][0-9]|smstart|smstop)' || true)
+            if [ "$n" != 0 ]; then echo "$n $f"; fi
+          done | sort -rn | head -40
